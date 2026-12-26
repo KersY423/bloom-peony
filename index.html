@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>для Кристи</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;color:#b5bac6;color-scheme:dark}
+body{font-family:Consolas,"SFMono-Regular","Liberation Mono",Menlo,monospace;-webkit-text-size-adjust:100%;user-select:none;-webkit-user-select:none}
+main{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:flex;flex-direction:column;align-items:center;padding-bottom:clamp(10px,3.8vh,46px)}
+#scene{position:relative;flex:1;width:100%;min-height:0}
+canvas{position:absolute;width:100%;height:100%;display:block}
+#panel{width:min(90%,68vh,590px);container-type:inline-size;flex:none}
+.window{border:1px solid #1b1d24;border-radius:3.3cqw;background:#0d0e12;overflow:hidden;font-size:2.79cqw;line-height:4.55cqw;position:relative}
+header{height:10.8cqw;display:flex;align-items:center;gap:1.55cqw;padding:0 1.4cqw 0 2.8cqw;color:#818592;border-bottom:1px solid #171920}
+.light{width:2.42cqw;height:2.42cqw;border-radius:50%;background:#df424b}
+.light:nth-child(2){background:#e5ad31}
+.light:nth-child(3){background:#2cc343;margin-right:1.6cqw}
+button{color:#797d8a;background:transparent;border:none;cursor:pointer;margin:0;padding:0;display:grid;place-items:center;touch-action:manipulation}
+button:hover,button:focus-visible{color:#fff}
+#close{width:10cqw;height:100%;margin-left:auto}
+svg{width:3.2cqw;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#restore{position:absolute;bottom:2vh;right:5%;width:44px;height:44px;background:#0e0f14;border-radius:50%}
+#restore svg{width:21px}
+[hidden]{display:none!important}
+.editor{height:24.6cqw;overflow:hidden;position:relative}
+.editor:after{content:"";position:absolute;inset:0;background:linear-gradient(#0d0e12a6,transparent 11%,transparent 87%,#0d0e12b8),linear-gradient(90deg,transparent 94%,#0d0e12b8)}
+#code{white-space:pre;font-variant-ligatures:none;will-change:transform}
+.line{height:4.55cqw}
+.line.active{background:#161720}
+.line:before{content:attr(data-no);display:inline-block;width:5.25cqw;margin-right:3cqw;text-align:right;color:#363945}
+.active:before{color:#a2a3ae}
+.kw{color:#e5679c}.fn{color:#86b8e4}.num{color:#eab580}.str{color:#94c58a}
+@media (max-aspect-ratio:3/5){main{padding-bottom:9vh}}
+@media (orientation:landscape) and (max-height:540px){
+ main{padding-bottom:1.8vh}#panel{width:calc(87vh + 7vw)}.editor{height:14cqw}header{height:8.5cqw}
+}
+</style>
+</head>
+<body>
+<main>
+<div id="scene"><canvas role="img" aria-label="Розовый пион из слов «для Кристи» распускается и разлетается на буквы"></canvas></div>
+<section id="panel" aria-label="bloom.py">
+<div class="window">
+<header><span class="light"></span><span class="light"></span><span class="light"></span><span>bloom.py — main()</span>
+<button id="close" aria-label="Скрыть код"><svg viewBox="0 0 24 24"><path d="M5 5L19 19M19 5L5 19"/></svg></button></header>
+<div class="editor"><div id="code"></div></div>
+</div>
+</section>
+<button id="restore" aria-label="Показать код" hidden><svg viewBox="0 0 24 24"><path d="M6 7L1 12L6 17M18 7L23 12L18 17M14 4L10 20"/></svg></button>
+</main>
+<script type="text/plain" id="snippet">import math
+from bloom import Screen, grid, project
+
+WORD = "для Кристи "
+LAYERS = [(7, 1.), (6, .86), (7, .68), (6, .51), (5, .34), (4, .19), (3, .09)]
+
+def petal(layer, i, u, v, bloom):
+    k, length = LAYERS[layer]
+    phi = 2 * math.pi * i / k + layer * 2.4
+    tilt = mix(0.08, 1.28, ease(bloom))
+    a = tilt + curl(layer, bloom) * u * u
+    width = length * math.sin(1.95 * u)
+    return peony(phi, a, u, v * width)
+
+def shade(normal, light=(-0.45, -0.70, 0.55)):
+    diffuse = max(0.0, dot(normal, light))
+    rim = (1 - abs(normal.y)) ** 2 * 0.35
+    return 0.10 + 0.78 * diffuse + rim
+
+def render(screen, t):
+    bloom = ease(t / 2.4)
+    zbuf = screen.depth_buffer()
+    for layer, (k, _) in enumerate(LAYERS):
+        for i in range(k):
+            for u, v in grid(16, 20):
+                p, n = petal(layer, i, u, v, bloom)
+                x, y, depth = project(p, yaw=t * 0.30)
+                if depth < zbuf[y][x]:
+                    zbuf[y][x] = depth
+                    ch = WORD[(x + y * 3) % len(WORD)]
+                    screen.put(x, y, ch, shade(n))
+    screen.glow(color="rose")
+
+def dissolve(screen, dt):
+    for p in screen.particles():
+        p.vx += 60 * dt
+        p.x += p.vx * dt
+        p.y += math.sin(3 * dt + p.phase) * 18 * dt
+        p.fade(1.7)
+
+def main():
+    screen = Screen(title="для Кристи")
+    while screen.open:
+        t = screen.time % 15
+        render(screen, t) if t < 11 else dissolve(screen, screen.dt)
+        screen.flip(fps=60)
+
+main()</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const code=$('code'), panel=$('panel'), restore=$('restore');
+const lines=$('snippet').textContent.split('\n').map((s,i)=>{
+  const div=document.createElement('div');
+  div.className='line'; div.dataset.no=i+1;
+  for(const token of s.split(/("[^"]*"|\b[a-zA-Z_]\w*(?=\()|\b(?:from|import|def|return|for|in|if|else|while)\b|\b\d+(?:\.\d+)?\b)/g)){
+    if(!token)continue;
+    const cls=token[0]==='"'?'str':/^\d/.test(token)?'num':/^(from|import|def|return|for|in|if|else|while)$/.test(token)?'kw':/^\w+$/.test(token)?'fn':'';
+    if(!cls)div.append(token);
+    else{const span=document.createElement('span');span.className=cls;span.textContent=token;div.append(span)}
+  }
+  code.append(div);return div;
+});
+let active=-1, row=0, visible=0;
+function editor(t){
+  if(panel.hidden)return;
+  const target=2+Math.min(42,t*3.03), n=Math.floor(target);
+  if(active!==n){
+    if(active>=0)lines[active].classList.remove('active');
+    lines[n].classList.add('active');active=n;
+  }
+  const y=Math.min(lines.length-visible,Math.max(0,target-(visible-1)/2));
+  code.style.transform='translate3d(0,'+(-row*y)+'px,0)';
+}
+const cv=document.querySelector('canvas'),ctx=cv.getContext('2d',{alpha:false});
+const {sin,cos,PI,pow,abs,exp,min,max,sqrt,floor,round}=Math, TAU=2*PI;
+const clamp=x=>max(0,min(1,x)), smooth=x=>(x=clamp(x),x*x*(3-2*x));
+const phrase='для Кристи ', alphabet=[...new Set(phrase)], letters=[...phrase].map(ch=>alphabet.indexOf(ch));
+const cols=88, rows=66, count=cols*rows;
+const depth=new Float32Array(count),ink=new Float32Array(count),noise=new Float32Array(count);
+let seed=731;
+function rng(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+for(let i=0;i<count;i++)noise[i]=rng();
+let px,py,midX,midY,cell,step,font,tile,atlas,unit;
+const shades=64;
+function palette(x){
+  const stops=[[32,0,14],[94,0,40],[165,0,64],[222,11,91],[255,44,119],[255,97,150],[255,164,188],[255,220,224],[255,251,242]];
+  let k=x*(stops.length-1),i=min(floor(k),stops.length-2);
+  return 'rgb('+stops[i].map((a,j)=>round(a+(stops[i+1][j]-a)*(k-i))).join(',')+')';
+}
+function atlasBuild(){
+  atlas=document.createElement('canvas');
+  tile=Math.ceil(font*2.35/2)*2;
+  atlas.width=tile*alphabet.length;atlas.height=tile*(shades);
+  const a=atlas.getContext('2d');
+  a.textAlign='center';a.textBaseline='middle';
+  a.font='bold '+font+'px Consolas, "Courier New", monospace';
+  for(let j=0;j<shades;j++){
+    const c=palette(j/(shades-1));
+    a.fillStyle=c;
+    a.shadowColor=j>40?'#ff4695':c;
+    for(let i=0;i<alphabet.length;i++){
+      const x=(i+.5)*tile,y=(j+.5)*tile;
+      a.shadowBlur=font*.53;a.globalAlpha=.58;
+      a.fillText(alphabet[i],x,y);
+      a.shadowBlur=font*.15;a.globalAlpha=1;
+      a.fillText(alphabet[i],x,y);
+    }
+  }
+}
+function resize(){
+  const {width:w,height:h}=cv.getBoundingClientRect();
+  const dpr=min(3,max(devicePixelRatio||1,Math.min(2,1200/min(w,h))));
+  px=cv.width=round(w*dpr);py=cv.height=round(h*dpr);
+  const size=min(px*.945,py*.955);
+  cell=size/78;step=cell*1.438;unit=size*.475;
+  midX=px*.5;midY=py*.48+(panel.hidden?0:max(0,py-size)*.39);
+  font=cell*1.46;atlasBuild();
+  if(!panel.hidden){
+    row=lines[0].getBoundingClientRect().height;
+    visible=code.parentNode.getBoundingClientRect().height/row;
+  }
+}
+$('close').onclick=()=>{panel.hidden=true;restore.hidden=false;resize()};
+restore.onclick=()=>{restore.hidden=true;panel.hidden=false;resize()};
+new ResizeObserver(resize).observe($('scene'));
+window.addEventListener('resize',resize);
+resize();
+
+// Проекция лепестков на сетку символов. В каждой ячейке видна ближайшая поверхность.
+const U=16,V=20,stride=V+1;
+const mesh=Array.from({length:(U+1)*stride},()=>({x:0,y:0,z:0,l:0}));
+function triangle(a,b,c){
+  const x0=max(0,Math.ceil(min(a.x,b.x,c.x))),x1=min(cols-1,floor(max(a.x,b.x,c.x)));
+  const y0=max(0,Math.ceil(min(a.y,b.y,c.y))),y1=min(rows-1,floor(max(a.y,b.y,c.y)));
+  if(x0>x1||y0>y1)return;
+  const dx=b.x-a.x,dy=b.y-a.y,ex=c.x-a.x,ey=c.y-a.y;
+  const det=dx*ey-dy*ex;
+  if(abs(det)<1e-8)return;
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    let q=((x-a.x)*ey-(y-a.y)*ex)/det, r=(dx*(y-a.y)-dy*(x-a.x))/det;
+    if(q<0||r<0||q+r>1)continue;
+    let idx=x+y*cols, s=1-q-r, z=s*a.z+q*b.z+r*c.z;
+    if(z>depth[idx]){depth[idx]=z;ink[idx]=s*a.l+q*b.l+r*c.l}
+  }
+}
+// От наружных чашевидных лепестков к мелким складкам в центре.
+// Количество, радиус, полуширина, высота края, прогиб.
+const layers=[
+  [7,1.00,.47,.02,.155],
+  [6,.855,.455,.245,.092],
+  [7,.678,.346,.422,.024],
+  [6,.505,.297,.565,-.042],
+  [5,.338,.228,.650,-.064],
+  [4,.185,.154,.685,-.074],
+  [3,.089,.092,.725,-.032]
+];
+const petals=[];
+layers.forEach(([n,r,w,h,curve],layer)=>{
+  for(let k=0;k<n;k++){
+    const phase=rng()*TAU, fine=rng()*TAU, inner=layer/6;
+    const phi=TAU*k/n+layer*2.4+.12*(rng()-.5);
+    const length=r*(.955+.087*rng()),width=w*(.93+.14*rng());
+    const height=h+.09*(rng()-.5),twist=.26+.5*rng();
+    const points=[];
+    for(let i=0;i<=U;i++){
+      const u=i/U,arc=sin(PI*u);
+      for(let j=0;j<=V;j++){
+        const v=2*j/V-1,e=v*v;
+        const frill=sin(8*v+phase)+.48*sin(15*v+fine)+.2*cos(23*v);
+        const fold=sin(7*v+u*2+phase)+.45*sin(13*v+fine-u);
+        const edge=1-.16*e-.31*e*e+(.033+.047*inner)*frill;
+        const radius=length*(u*edge+.23*arc*inner);
+        const side=width*(v*sin(1.95*u)+.18*arc+.13*u*u*sin(phase));
+        const z=height*u+curve*arc+width*(.16*e*u+.18*v*u+(.043+.06*inner)*fold*u*u+.032*frill*u*u*u);
+        points.push({radius,side,z,budZ:(.88-.18*inner)*u*(1-.18*e)+.04*fold*u,swirl:twist*u*(.25+inner)});
+      }
+    }
+    petals.push({layer,phi,phase,points});
+  }
+});
+function petal({layer,phi,phase,points},t,ct,st,scale,angle,offsetY){
+  const inner=layer/6;
+  const b=smooth((t-.1-.88*inner+.14*sin(phase))/(1.76+.35*inner));
+  const open=.25+.75*b, sway=.037*sin(t*1.63+phase);
+  for(let i=0;i<=U;i++){
+    const u=i/U,a=angle+phi+points[i*stride].swirl+sway*u;
+    const cs=cos(a),sn=sin(a);
+    for(let j=0;j<=V;j++){
+      const n=i*stride+j,q=points[n],p=mesh[n];
+      const r=q.radius*open+.095*(1-b)*sin(PI*u);
+      const side=q.side*(.44+.56*b);
+      const x=r*cs-side*sn,y=r*sn+side*cs;
+      const z=q.budZ*(1-b)+q.z*b+sway*u*u;
+      p.x=x;p.y=y*ct-z*st+offsetY;p.z=y*st+z*ct;
+    }
+  }
+  for(let i=0;i<=U;i++)for(let j=0;j<=V;j++){
+    const n=i*stride+j,p=mesh[n],u=i/U,v=abs(2*j/V-1);
+    const a=mesh[i===0?n:n-stride],b=mesh[i===U?n:n+stride];
+    const c=mesh[j===0?n:n-1],d=mesh[j===V?n:n+1];
+    const ax=b.x-a.x,ay=b.y-a.y,az=b.z-a.z,bx=d.x-c.x,by=d.y-c.y,bz=d.z-c.z;
+    let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;
+    const inv=1/sqrt(nx*nx+ny*ny+nz*nz+1e-12);
+    nx*=inv;ny*=inv;nz*=inv;
+    const light=max(0,-.52*nx-.67*ny+.53*nz);
+    const glint=max(0,-.33*nx-.38*ny+.86*nz);
+    const shine=glint*glint*glint*glint;
+    const edge=max(u,v*.97),rim=edge**12;
+    const tint=.085*sin(phase)+.08*inner;
+    p.l=(.03+tint+.61*light+.27*shine*shine)*(.16+.84*smooth((u-.56)*2.65))+.52*rim+.03*sin(v*9+phase)*u+.29*inner*inner;
+  }
+  for(let p of mesh){
+    const perspective=scale/(1.0-.095*p.z);
+    p.x=cols/2+p.x*perspective;
+    p.y=rows/2+p.y*perspective/1.438;
+  }
+  for(let i=0;i<U;i++)for(let j=0;j<V;j++){
+    const n=i*stride+j;
+    triangle(mesh[n],mesh[n+stride],mesh[n+1]);
+    triangle(mesh[n+1],mesh[n+stride],mesh[n+stride+1]);
+  }
+}
+function model(t){
+  const tilt=.33+.14*cos(t*.76);
+  const ct=cos(tilt),st=sin(tilt);
+  const scale=unit/cell*(.025+.975*smooth((t+.03)/1.87))*(.985+.022*sin(1.7*t));
+  const offsetY=.046+.015*sin(t*.9),angle=-1.38+.30*t+.09*sin(1.13*t);
+  depth.fill(-20);
+  for(const p of petals)petal(p,t,ct,st,scale,angle,offsetY);
+}
+function glyph(i,j,x,y){
+  ctx.drawImage(atlas,i*tile,j*tile,tile,tile,round(x-tile/2),round(y-tile/2),tile,tile);
+}
+function drawLetter(x,y,letter,color,time,r,idx){
+  if(time>0){
+    const age=time-(.51-(x-midX)/(2*unit))*1.76-r*.93;
+    if(age>0){
+      const h=noise[(idx+937)%count];
+      x+=unit*(age*(.07+r*.28)+age*age*(.25+h*.6));
+      y+=unit*(age*(h-.55)*.54+.088*(sin(age*4+idx)-sin(idx)));
+      if(x>px+tile||age>1.65)return;
+      ctx.globalAlpha=1-smooth(age/1.65);
+    }
+  }
+  glyph(letter,color,x,y);
+  ctx.globalAlpha=1;
+}
+
+function draw(t){
+  const time=min(t,11),wind=max(0,t-11);
+  ctx.fillStyle='#000';ctx.fillRect(0,0,px,py);
+  model(time);
+
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    let idx=y*cols+x;
+    if(depth[idx]<-10)continue;
+    let ch=letters[(x+3*y)%letters.length];
+    if(alphabet[ch]===' ')continue;
+    const r=noise[idx],glint=pow(max(0,cos(time*3.1+TAU*r)),12);
+    const shadow=clamp((max(depth[idx-1],depth[idx+1],depth[idx-cols],depth[idx+cols])-depth[idx]-.085)*5);
+    const brightness=ink[idx]*(1-.73*shadow)+.073*(r-.5)+(r>.94?.29:.05)*glint;
+    drawLetter(midX+(x-cols/2)*cell,midY+(y-rows/2)*step,ch,round((shades-1)*clamp(brightness)),wind,r,idx);
+  }
+  editor(t);
+}
+let start=performance.now(),pausedAt=0,last=-100;
+function animate(now){
+  if(now-last>1000/60-1){
+    draw(((now-start)/1000)%15);last=now;
+  }
+  requestAnimationFrame(animate);
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)pausedAt=performance.now();
+  else if(pausedAt){start+=performance.now()-pausedAt;pausedAt=0}
+});
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
